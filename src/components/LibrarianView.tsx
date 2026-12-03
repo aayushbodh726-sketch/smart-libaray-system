@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Book } from '../types';
 import { GENRE_COLORS } from '../data/initialBooks';
 import { generateCallNumber } from '../utils/libraryUtils';
-import { generateBarcodeBars } from '../utils/barcodeGenerator';
+import { generateBarcodeBars, generateValidIsbn13 } from '../utils/barcodeGenerator';
 import { BookCover3D } from './BookCover3D';
 import { SpineLabelModal } from './SpineLabelModal';
 import {
@@ -214,10 +214,9 @@ export const LibrarianView: React.FC<LibrarianViewProps> = ({
     setCall(generated);
   };
 
-  // Auto-generate ISBN
+  // Auto-generate valid EAN-13 ISBN
   const handleAutoIsbn = () => {
-    const randomSuffix = Math.floor(100000000 + Math.random() * 900000000);
-    setIsbn(`978-0${randomSuffix.toString().slice(0, 3)}-${randomSuffix.toString().slice(3, 8)}-${Math.floor(Math.random() * 9)}`);
+    setIsbn(generateValidIsbn13());
   };
 
   // Submit Single Ingestion
@@ -703,11 +702,11 @@ export const LibrarianView: React.FC<LibrarianViewProps> = ({
                 </div>
               </div>
 
-              {/* Barcode Section (Matching user's screenshot) */}
-              <div className="py-3 flex flex-col items-center justify-center bg-white/60 rounded my-2 border border-[#23281F]/10">
-                <svg viewBox="0 0 220 32" className="w-48 h-8" preserveAspectRatio="none">
+              {/* Barcode Section */}
+              <div className="py-3 flex flex-col items-center justify-center bg-white rounded my-2 border border-[#23281F]/15">
+                <svg viewBox="0 0 220 32" className="w-48 h-8">
                   {previewBarcodeBars.map((bar, i) => (
-                    <rect key={i} x={bar.x} y={0} width={bar.width} height={32} fill="#151911" />
+                    <rect key={i} x={bar.x} y={0} width={bar.width} height={32} fill="#000000" />
                   ))}
                 </svg>
                 <div className="font-mono-code text-[10px] text-[#23281F]/80 tracking-widest mt-1">

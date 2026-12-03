@@ -58,6 +58,7 @@ export default function App() {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isDatabaseModalOpen, setIsDatabaseModalOpen] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
+  const [prefillIsbn, setPrefillIsbn] = useState<string>('');
   const [targetBookLocation, setTargetBookLocation] = useState<string | null>(null);
   const [receiptData, setReceiptData] = useState<{
     book: Book;
@@ -105,6 +106,7 @@ export default function App() {
         setIsScannerOpen(false);
         setIsDatabaseModalOpen(false);
         setEditingBook(null);
+        setPrefillIsbn('');
         setReceiptData(null);
       }
     };
@@ -503,6 +505,7 @@ export default function App() {
         setViewMode={setViewMode}
         onOpenAddModal={() => {
           setEditingBook(null);
+          setPrefillIsbn('');
           setIsAddModalOpen(true);
         }}
         onOpenScanner={() => setIsScannerOpen(true)}
@@ -643,9 +646,11 @@ export default function App() {
         onClose={() => {
           setIsAddModalOpen(false);
           setEditingBook(null);
+          setPrefillIsbn('');
         }}
         onSaveBook={handleSaveBook}
         editingBook={editingBook}
+        initialIsbn={prefillIsbn}
         genres={genres}
       />
 
@@ -663,6 +668,12 @@ export default function App() {
         }}
         onReturnBook={(bookId) => {
           handleReturnBook(bookId);
+        }}
+        onCatalogUnknownIsbn={(scannedCode) => {
+          setIsScannerOpen(false);
+          setEditingBook(null);
+          setPrefillIsbn(scannedCode);
+          setIsAddModalOpen(true);
         }}
       />
 

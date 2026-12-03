@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Book } from '../types';
 import { generateCallNumber } from '../utils/libraryUtils';
-import { X, Plus, Sparkles, BookPlus } from 'lucide-react';
+import { generateValidIsbn13 } from '../utils/barcodeGenerator';
+import { X, Sparkles, BookPlus } from 'lucide-react';
 
 interface AddBookModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSaveBook: (bookData: Partial<Book>) => void;
   editingBook?: Book | null;
+  initialIsbn?: string;
   genres: string[];
 }
 
@@ -16,10 +18,9 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
   onClose,
   onSaveBook,
   editingBook,
+  initialIsbn,
   genres,
 }) => {
-  if (!isOpen) return null;
-
   const [title, setTitle] = useState(editingBook?.title || '');
   const [author, setAuthor] = useState(editingBook?.author || '');
   const [genre, setGenre] = useState(editingBook?.genre || genres[0] || 'Computer Science');
@@ -27,13 +28,30 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
   const [shelfLocation, setShelfLocation] = useState(editingBook?.shelfLocation || 'Stack 1A · Shelf 2');
   const [year, setYear] = useState(editingBook?.year ? String(editingBook.year) : '2024');
   const [pages, setPages] = useState(editingBook?.pages ? String(editingBook.pages) : '320');
-  const [isbn, setIsbn] = useState(editingBook?.isbn || '');
+  const [isbn, setIsbn] = useState(editingBook?.isbn || initialIsbn || '');
   const [condition, setCondition] = useState<'Mint / Brand New' | 'Near Mint' | 'Good' | 'Archival / Rare'>(
     editingBook?.condition || 'Mint / Brand New'
   );
   const [supplier, setSupplier] = useState(editingBook?.supplier || 'Campus Intake');
   const [isNewArrival, setIsNewArrival] = useState(editingBook?.isNewArrival ?? true);
   const [description, setDescription] = useState(editingBook?.description || '');
+
+  // Sync form state whenever modal opens or target book / scanned ISBN changes
+  useEffect(() => {
+    if (!isOpen) return;
+    setTitle(editingBook?.title || '');
+    setAuthor(editingBook?.author || '');
+    setGenre(editingBook?.genre || genres[0] || 'Computer Science');
+    setCall(editingBook?.call || '');
+    setShelfLocation(editingBook?.shelfLocation || 'Stack 1A · Shelf 2');
+    setYear(editingBook?.year ? String(editingBook.year) : '2024');
+    setPages(editingBook?.pages ? String(editingBook.pages) : '320');
+    setIsbn(editingBook?.isbn || initialIsbn || '');
+    setCondition(editingBook?.condition || 'Mint / Brand New');
+    setSupplier(editingBook?.supplier || 'Campus Intake');
+    setIsNewArrival(editingBook?.isNewArrival ?? true);
+    setDescription(editingBook?.description || '');
+  }, [isOpen, editingBook, initialIsbn, genres]);
 
   // Auto-suggest call number if empty
   const handleAutoCall = () => {
@@ -46,6 +64,8 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
       handleAutoCall();
     }
   }, [genre, author, title]);
+
+  if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -198,9 +218,18 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
           </div>
 
           <div>
-            <label className="block font-mono-code text-[#1F3A2E] font-semibold mb-1">
-              ISBN (Optional)
-            </label>
+            <div className="flex justify-between items-center mb-1">
+              <label className="font-mono-code text-[#1F3A2E] font-semibold">
+                ISBN (EAN-13 Barcode)
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsbn(generateValidIsbn13())}
+                className="text-[10px] text-[#B8923F] hover:underline flex items-center gap-0.5 font-mono-code font-semibold"
+              >
+                <Sparkles className="w-2.5 h-2.5" /> Gen Valid ISBN-13
+              </button>
+            </div>
             <input
               type="text"
               value={isbn}

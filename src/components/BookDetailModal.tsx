@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Book, WaitlistEntry } from '../types';
 import { isOverdue, isDueSoon, getDaysRemainingText } from '../utils/libraryUtils';
-import { generateBarcodeBars } from '../utils/barcodeGenerator';
+import { generateBarcodeBars, downloadBarcodePng } from '../utils/barcodeGenerator';
 import { BookCover3D } from './BookCover3D';
 import { SpineLabelModal } from './SpineLabelModal';
 import {
   X, Calendar, User, MapPin, Hash, BookMarked, RefreshCw, CheckCheck,
   Printer, Edit2, AlertCircle, Barcode, Compass, Users, UserPlus, Clock,
-  Trash2, Mail, CheckCircle2, AlertTriangle, Tag, Sparkles
+  Trash2, Mail, CheckCircle2, AlertTriangle, Tag, Sparkles, Download
 } from 'lucide-react';
 
 interface BookDetailModalProps {
@@ -385,22 +385,30 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
         )}
 
         {/* ISBN Barcode graphic */}
-        <div className="flex flex-col items-center justify-center p-3 bg-white/70 border border-[#23281F]/15 rounded mb-5">
-          <svg className="w-56 h-10" viewBox="0 0 260 42">
-            {generateBarcodeBars(book.isbn || `978000000000${book.id}`, 260).map((b, i) => (
+        <div className="flex flex-col items-center justify-center p-3 bg-white border border-[#23281F]/15 rounded mb-5 relative">
+          <svg className="w-60 h-11" viewBox="0 0 260 42">
+            {generateBarcodeBars(book.isbn || `STJUDE-${book.id}`, 260).map((b, i) => (
               <rect
                 key={i}
                 x={b.x}
                 y={2}
                 width={b.width}
                 height={38}
-                fill="#152922"
+                fill="#000000"
               />
             ))}
           </svg>
           <div className="font-mono-code text-[11px] text-[#23281F]/80 tracking-widest mt-0.5">
-            ISBN {book.isbn || 'N/A'} · CALL {book.call}
+            ISBN {book.isbn || `STJUDE-${book.id}`} · CALL {book.call}
           </div>
+          <button
+            type="button"
+            onClick={() => downloadBarcodePng(book.isbn || `STJUDE-${book.id}`, book.title)}
+            className="absolute right-2.5 top-2.5 p-1.5 text-[#23281F]/50 hover:text-[#1F3A2E] hover:bg-[#EFE7D3] rounded transition-colors"
+            title="Download scannable PNG barcode image"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
         </div>
 
         {/* Action Buttons */}

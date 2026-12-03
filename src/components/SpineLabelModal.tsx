@@ -1,7 +1,7 @@
 import React from 'react';
 import { Book } from '../types';
-import { generateBarcodeBars } from '../utils/barcodeGenerator';
-import { X, Printer, Tag, Check, Sparkles } from 'lucide-react';
+import { generateBarcodeBars, downloadBarcodePng } from '../utils/barcodeGenerator';
+import { X, Printer, Tag, Check, Download } from 'lucide-react';
 
 interface SpineLabelModalProps {
   book: Book | null;
@@ -113,11 +113,10 @@ export const SpineLabelModal: React.FC<SpineLabelModalProps> = ({ book, isOpen, 
                 </p>
 
                 {/* Barcode SVG */}
-                <div className="w-full flex justify-center py-1">
+                <div className="w-full flex justify-center py-1 bg-white">
                   <svg
                     viewBox="0 0 260 40"
-                    className="w-full max-w-[180px] h-9"
-                    preserveAspectRatio="none"
+                    className="w-full max-w-[200px] h-10"
                   >
                     {barcodeBars.map((bar, i) => (
                       <rect
@@ -126,13 +125,13 @@ export const SpineLabelModal: React.FC<SpineLabelModalProps> = ({ book, isOpen, 
                         y={0}
                         width={bar.width}
                         height={40}
-                        fill="#151911"
+                        fill="#000000"
                       />
                     ))}
                   </svg>
                 </div>
                 <div className="font-mono-code text-[8.5px] text-[#23281F] tracking-widest text-center mt-0.5">
-                  *{book.isbn ? book.isbn.replace(/[^0-9X]/gi, '') : `STJ-${book.id}`}*
+                  *{book.isbn ? book.isbn.replace(/[^0-9X]/gi, '') : `STJUDE-${book.id}`}*
                 </div>
               </div>
 
@@ -162,19 +161,27 @@ export const SpineLabelModal: React.FC<SpineLabelModalProps> = ({ book, isOpen, 
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-between gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
           <button
             onClick={onClose}
             className="py-2.5 px-4 bg-transparent border border-[#23281F]/20 hover:bg-[#23281F]/5 text-[#23281F] text-xs font-mono-code rounded transition-colors"
           >
-            Close Window
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadBarcodePng(book.isbn || `STJUDE-${book.id}`, book.title)}
+            className="py-2.5 px-3.5 bg-[#E4D9BE] hover:bg-[#d8cbb0] text-[#1F3A2E] border border-[#23281F]/20 text-xs font-mono-code font-bold rounded flex items-center gap-1.5 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5 text-[#754C24]" />
+            <span>Save Barcode PNG</span>
           </button>
           <button
             onClick={handlePrint}
             className="flex-1 py-2.5 px-4 bg-[#1F3A2E] hover:bg-[#152922] text-[#FAF5E8] font-mono-code font-bold text-xs rounded shadow transition-all flex items-center justify-center gap-2 hover:scale-[1.02]"
           >
             <Printer className="w-4 h-4 text-[#B8923F]" />
-            <span>Print Adhesive Labels Sheet</span>
+            <span>Print Labels Sheet</span>
           </button>
         </div>
       </div>

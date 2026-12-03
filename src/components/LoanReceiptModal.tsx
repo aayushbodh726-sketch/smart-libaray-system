@@ -134,18 +134,20 @@ export const LoanReceiptModal: React.FC<LoanReceiptModalProps> = ({
 
         {/* Barcode Graphic */}
         <div className="flex flex-col items-center pb-2">
-          <svg className="w-48 h-10" viewBox="0 0 260 40">
-            {generateBarcodeBars(book.isbn || `978000000000${book.id}`, 260).map((b, i) => (
-              <rect
-                key={i}
-                x={b.x}
-                y={2}
-                width={b.width}
-                height={36}
-                fill="#1F3A2E"
-              />
-            ))}
-          </svg>
+          <div className="bg-white px-2 py-1 rounded border border-[#23281F]/15">
+            <svg className="w-52 h-11 block" viewBox="0 0 260 40">
+              {generateBarcodeBars(book.isbn || `STJUDE-${book.id}`, 260).map((b, i) => (
+                <rect
+                  key={i}
+                  x={b.x}
+                  y={2}
+                  width={b.width}
+                  height={36}
+                  fill="#000000"
+                />
+              ))}
+            </svg>
+          </div>
           <span className="text-[9px] tracking-widest text-[#23281F]/60 mt-1">
             *{receiptId}*
           </span>
