@@ -1,0 +1,27 @@
+# ==============================================================================
+# Stackline Backend API Container (Node.js 20 + Express + TypeScript + PostgreSQL)
+# ==============================================================================
+FROM node:20-alpine AS api
+
+WORKDIR /app
+
+# Install production runtime dependencies (express, pg, tsx)
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+# Copy server code and shared TypeScript types & initial seed catalog
+COPY server.ts ./
+COPY server ./server
+COPY src/types.ts ./src/types.ts
+COPY src/data/initialBooks.ts ./src/data/initialBooks.ts
+
+ENV NODE_ENV=production
+ENV SERVE_STATIC=false
+ENV PORT=4000
+
+EXPOSE 4000
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:4000/api/health || exit 1
+
+CMD ["npm", "start"]

@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Book, LoanRecord, WaitlistEntry, ReadingGoal, PatronUser, AuditLogEntry } from '../types';
 import { DatabaseService, DatabaseSnapshot } from '../services/databaseService';
+import { apiClient } from '../services/apiClient';
 import {
   X, Database, Terminal, Users, BookOpen, Clock, HardDrive, Download,
   Upload, RefreshCw, Search, Code, CheckCircle2, AlertTriangle, ShieldCheck,
@@ -26,19 +27,36 @@ export const ProgrammerDatabaseModal: React.FC<ProgrammerDatabaseModalProps> = (
   onUpdateBooks,
   onShowToast
 }) => {
-  if (!isOpen) return null;
-
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [selectedTable, setSelectedTable] = useState<'books' | 'patrons' | 'waitlists' | 'reading_goals' | 'audit_logs'>('books');
   const [tableSearch, setTableSearch] = useState('');
   const [sqlQuery, setSqlQuery] = useState("SELECT * FROM books WHERE out = 1;");
   const [queryResult, setQueryResult] = useState<any[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
+  const [remoteSnapshot, setRemoteSnapshot] = useState<DatabaseSnapshot | null>(null);
 
-  // Compute snapshot
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    apiClient
+      .getSnapshot()
+      .then((snap) => {
+        if (active) setRemoteSnapshot(snap);
+      })
+      .catch(() => {
+        if (active) setRemoteSnapshot(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, books, loans]);
+
+  // Compute snapshot (prefer live PostgreSQL snapshot when connected)
   const snapshot: DatabaseSnapshot = useMemo(() => {
-    return DatabaseService.getSnapshot(books, loans);
-  }, [books, loans]);
+    return remoteSnapshot || DatabaseService.getSnapshot(books, loans);
+  }, [remoteSnapshot, books, loans]);
+
+  if (!isOpen) return null;
 
   // Handle SQL / Filter execution
   const executeQuery = (queryToRun?: string) => {

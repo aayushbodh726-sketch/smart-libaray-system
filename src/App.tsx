@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Book, ViewMode, AvailabilityFilter, SortOption, WaitlistEntry } from './types';
+import { Book, LoanRecord, ViewMode, AvailabilityFilter, SortOption, WaitlistEntry } from './types';
 import { INITIAL_BOOKS } from './data/initialBooks';
 import { isOverdue, isDueSoon, exportCatalogToCsv } from './utils/libraryUtils';
 import { Header } from './components/Header';
@@ -17,12 +17,15 @@ import { LoanReceiptModal } from './components/LoanReceiptModal';
 import { LibrarianView } from './components/LibrarianView';
 import { ProgrammerDatabaseModal } from './components/ProgrammerDatabaseModal';
 import { DatabaseService } from './services/databaseService';
+import { apiClient } from './services/apiClient';
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 
 const STORAGE_KEY = 'stackline_library_books_v2';
+const STORAGE_KEY_LOANS = 'stackline_library_loans_v2';
+const STORAGE_KEY_PG_SYNC = 'stackline_pg_synced_v1';
 
 export default function App() {
-  // Books State with LocalStorage Persistence
+  // Books State with LocalStorage Persistence (never cleared on mount)
   const [books, setBooks] = useState<Book[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -35,7 +38,22 @@ export default function App() {
     return INITIAL_BOOKS;
   });
 
-  // Save to localStorage whenever books changes
+  // Historical & Active Loans Ledger (preserved across check-ins and reloads)
+  const [loans, setLoans] = useState<LoanRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_LOANS);
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch (e) {
+      console.error('Failed to parse localStorage loans', e);
+    }
+    return [];
+  });
+
+  const [isPostgresConnected, setIsPostgresConnected] = useState(false);
+
+  // Save to localStorage whenever books or loans change (kept intact as local backup)
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
@@ -43,6 +61,66 @@ export default function App() {
       console.error('Failed to save to localStorage', e);
     }
   }, [books]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_LOANS, JSON.stringify(loans));
+    } catch (e) {
+      console.error('Failed to save loans to localStorage', e);
+    }
+  }, [loans]);
+
+  // Connect to PostgreSQL backend if running & preserve/merge existing localStorage records once
+  useEffect(() => {
+    let active = true;
+    async function connectBackend() {
+      const health = await apiClient.checkHealth();
+      if (!active || !health || health.mode !== 'postgres' || health.database !== 'connected') {
+        return;
+      }
+
+      setIsPostgresConnected(true);
+      try {
+        const alreadySynced = localStorage.getItem(STORAGE_KEY_PG_SYNC) === 'true';
+        const rawBooks = localStorage.getItem(STORAGE_KEY);
+        const rawLoans = localStorage.getItem(STORAGE_KEY_LOANS);
+        const rawAudit = localStorage.getItem('stackline_library_audit_v2');
+        const rawGoal = localStorage.getItem('stackline_reading_goal_monthly');
+
+        if (!alreadySynced && (rawBooks || rawLoans || rawAudit || rawGoal)) {
+          const currentMonthKey = new Date().toISOString().slice(0, 7);
+          const currentMonthName = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+          const synced = await apiClient.syncLocal({
+            books: rawBooks ? (JSON.parse(rawBooks) as Book[]) : undefined,
+            loans: rawLoans ? (JSON.parse(rawLoans) as LoanRecord[]) : undefined,
+            auditLogs: rawAudit ? JSON.parse(rawAudit) : undefined,
+            monthlyGoal: rawGoal
+              ? { monthKey: currentMonthKey, monthName: currentMonthName, targetCount: parseInt(rawGoal, 10) || 10 }
+              : undefined,
+          });
+          localStorage.setItem(STORAGE_KEY_PG_SYNC, 'true');
+          if (active) {
+            setBooks(synced.books);
+            setLoans(synced.loans);
+          }
+          return;
+        }
+
+        const remote = await apiClient.getBooks();
+        if (active) {
+          setBooks(remote.books);
+          setLoans(remote.loans);
+        }
+      } catch (err) {
+        console.warn('PostgreSQL sync fell back to localStorage:', err);
+      }
+    }
+
+    connectBackend();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // UI Navigation & Filters
   const [viewMode, setViewMode] = useState<ViewMode>('shelf');
@@ -232,6 +310,20 @@ export default function App() {
     );
 
     const targetBook = books.find((x) => x.id === bookId);
+    setLoans((prev) => [
+      {
+        id: `loan-${Date.now()}-${bookId}`,
+        bookId,
+        bookTitle: targetBook?.title || 'Book',
+        patronName,
+        patronId,
+        borrowedDate: borrowDateIso,
+        dueDate: dueDateIso,
+        status: 'active',
+      },
+      ...prev,
+    ]);
+
     setBorrowingBook(null);
     if (targetBook) {
       setReceiptData({
@@ -250,10 +342,24 @@ export default function App() {
     }
     showToast(`Issued loan for "${targetBook?.title || 'Book'}" to ${patronName}.`, 'success');
     DatabaseService.logAudit('LOAN_ISSUED', `Issued loan for "${targetBook?.title}" to ${patronName} (${patronId}).`, bookId);
+
+    if (isPostgresConnected) {
+      apiClient
+        .borrowBook(bookId, patronName, patronId, days)
+        .then((res) => {
+          if (res.book) {
+            setBooks((prev) => prev.map((b) => (b.id === bookId ? res.book : b)));
+          }
+          if (res.loans) setLoans(res.loans);
+        })
+        .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+    }
   };
 
   const handleReturnBook = (bookId: number) => {
     const targetBook = books.find((x) => x.id === bookId);
+    const returnedIso = new Date().toISOString().split('T')[0];
+
     setBooks((prev) =>
       prev.map((b) => {
         if (b.id === bookId) {
@@ -265,6 +371,15 @@ export default function App() {
         }
         return b;
       })
+    );
+
+    // Preserve loan history rather than deleting records
+    setLoans((prev) =>
+      prev.map((l) =>
+        l.bookId === bookId && (l.status === 'active' || l.status === 'overdue')
+          ? { ...l, status: 'returned', returnedDate: returnedIso }
+          : l
+      )
     );
 
     setInspectingBook((prev) =>
@@ -287,6 +402,18 @@ export default function App() {
       showToast(`Checked in "${targetBook.title}". Next in line: ${next.patronName} (${next.patronId})!`, 'info');
     } else {
       showToast(`Checked in "${targetBook?.title}". Returned to shelf.`, 'success');
+    }
+
+    if (isPostgresConnected) {
+      apiClient
+        .returnBook(bookId)
+        .then((res) => {
+          if (res.book) {
+            setBooks((prev) => prev.map((b) => (b.id === bookId ? res.book : b)));
+          }
+          if (res.loans) setLoans(res.loans);
+        })
+        .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
     }
   };
 
@@ -322,6 +449,18 @@ export default function App() {
 
     DatabaseService.logAudit('WAITLIST_ADDED', `Added ${patronName} to waitlist queue for Book #${bookId}.`, bookId);
     showToast(`Added ${patronName} to waitlist queue for this volume!`, 'success');
+
+    if (isPostgresConnected) {
+      apiClient
+        .addWaitlist(bookId, { patronName, patronId, patronEmail: email, notes })
+        .then((res) => {
+          if (res.book) {
+            setBooks((prev) => prev.map((b) => (b.id === bookId ? res.book : b)));
+            setInspectingBook((prev) => (prev && prev.id === bookId ? res.book : prev));
+          }
+        })
+        .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+    }
   };
 
   const handleRemoveWaitlist = (bookId: number, waitlistId: string) => {
@@ -343,6 +482,18 @@ export default function App() {
 
     DatabaseService.logAudit('WAITLIST_REMOVED', `Removed waitlist entry ${waitlistId} from Book #${bookId}.`, bookId);
     showToast(`Removed patron from waitlist.`, 'info');
+
+    if (isPostgresConnected) {
+      apiClient
+        .removeWaitlist(bookId, waitlistId)
+        .then((res) => {
+          if (res.book) {
+            setBooks((prev) => prev.map((b) => (b.id === bookId ? res.book : b)));
+            setInspectingBook((prev) => (prev && prev.id === bookId ? res.book : prev));
+          }
+        })
+        .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+    }
   };
 
   const handleRenewLoan = (bookId: number) => {
@@ -367,6 +518,14 @@ export default function App() {
       })
     );
 
+    setLoans((prev) =>
+      prev.map((l) =>
+        l.bookId === bookId && (l.status === 'active' || l.status === 'overdue')
+          ? { ...l, dueDate: newDueDateIso, status: 'active' }
+          : l
+      )
+    );
+
     setInspectingBook((prev) =>
       prev && prev.id === bookId
         ? {
@@ -378,6 +537,18 @@ export default function App() {
     );
 
     showToast(`Renewed loan for "${targetBook.title}". New due date: ${newDueDateDisplay}.`, 'info');
+
+    if (isPostgresConnected) {
+      apiClient
+        .renewBook(bookId)
+        .then((res) => {
+          if (res.book) {
+            setBooks((prev) => prev.map((b) => (b.id === bookId ? res.book : b)));
+          }
+          if (res.loans) setLoans(res.loans);
+        })
+        .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+    }
   };
 
   const handleQuickToggle = (book: Book, e: React.MouseEvent) => {
@@ -392,16 +563,28 @@ export default function App() {
   // Add / Edit Book
   const handleSaveBook = (bookData: Partial<Book>) => {
     if (editingBook) {
+      const targetId = editingBook.id;
       setBooks((prev) =>
-        prev.map((b) => (b.id === editingBook.id ? ({ ...b, ...bookData } as Book) : b))
+        prev.map((b) => (b.id === targetId ? ({ ...b, ...bookData } as Book) : b))
       );
       setEditingBook(null);
       showToast(`Updated record for "${bookData.title}".`, 'info');
-      DatabaseService.logAudit('BOOK_EDITED', `Updated catalog record for "${bookData.title}".`, editingBook.id);
+      DatabaseService.logAudit('BOOK_EDITED', `Updated catalog record for "${bookData.title}".`, targetId);
+
+      if (isPostgresConnected) {
+        apiClient
+          .updateBook(targetId, bookData)
+          .then((res) => {
+            if (res.book) {
+              setBooks((prev) => prev.map((b) => (b.id === targetId ? res.book : b)));
+            }
+          })
+          .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+      }
     } else {
-      const newId = books.length ? Math.max(...books.map((b) => b.id)) + 1 : 1;
+      const tempId = books.length ? Math.max(...books.map((b) => b.id)) + 1 : 1;
       const newBook: Book = {
-        id: newId,
+        id: tempId,
         title: bookData.title || 'Untitled Book',
         author: bookData.author || 'Unknown Author',
         genre: bookData.genre || 'General',
@@ -420,15 +603,28 @@ export default function App() {
       };
       setBooks((prev) => [newBook, ...prev]);
       showToast(`Successfully cataloged "${newBook.title}" into library stacks.`, 'success');
-      DatabaseService.logAudit('BOOK_ADDED', `Cataloged "${newBook.title}" by ${newBook.author} into ${newBook.shelfLocation}.`, newId);
+      DatabaseService.logAudit('BOOK_ADDED', `Cataloged "${newBook.title}" by ${newBook.author} into ${newBook.shelfLocation}.`, tempId);
+
+      if (isPostgresConnected) {
+        apiClient
+          .createBook(newBook)
+          .then((res) => {
+            if (res.book) {
+              setBooks((prev) => prev.map((b) => (b.id === tempId ? res.book : b)));
+            }
+          })
+          .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+      }
     }
   };
 
   const handleToggleNewArrival = (bookId: number) => {
+    const current = books.find((b) => b.id === bookId);
+    const nextState = current ? !current.isNewArrival : true;
+
     setBooks((prev) =>
       prev.map((b) => {
         if (b.id === bookId) {
-          const nextState = !b.isNewArrival;
           showToast(
             nextState
               ? `Marked "${b.title}" as Recent Arrival.`
@@ -443,6 +639,12 @@ export default function App() {
     setInspectingBook((prev) =>
       prev && prev.id === bookId ? { ...prev, isNewArrival: !prev.isNewArrival } : prev
     );
+
+    if (isPostgresConnected) {
+      apiClient
+        .updateBook(bookId, { isNewArrival: nextState })
+        .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+    }
   };
 
   const handleDeleteBook = (bookId: number) => {
@@ -452,15 +654,31 @@ export default function App() {
       if (inspectingBook?.id === bookId) setInspectingBook(null);
       showToast(`Removed "${book?.title}" from catalog.`, 'info');
       DatabaseService.logAudit('BOOK_EDITED', `Uncataloged book #${bookId} (${book?.title}).`, bookId);
+
+      if (isPostgresConnected) {
+        apiClient
+          .deleteBook(bookId)
+          .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+      }
     }
   };
 
-  // Reset to default dataset
+  // Reset to default dataset (preserves historical loan ledger)
   const handleResetCatalog = () => {
-    if (window.confirm('Reset catalog back to initial campus books and circulation state?')) {
+    if (window.confirm('Reset catalog back to initial campus books and circulation state? Historical loan records will be preserved.')) {
       setBooks(INITIAL_BOOKS);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_BOOKS));
       showToast('Catalog restored to default campus records.', 'info');
+
+      if (isPostgresConnected) {
+        apiClient
+          .resetCatalog()
+          .then((res) => {
+            setBooks(res.books);
+            setLoans(res.loans);
+          })
+          .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
+      }
     }
   };
 
@@ -625,6 +843,8 @@ export default function App() {
         }}
         onLocateOnMap={handleLocateOnMap}
         onToggleNewArrival={handleToggleNewArrival}
+        onAddWaitlist={handleAddWaitlist}
+        onRemoveWaitlist={handleRemoveWaitlist}
         onOpenReceipt={(book) =>
           setReceiptData({
             book,
@@ -685,6 +905,28 @@ export default function App() {
         patronId={receiptData?.patronId}
         loanDurationDays={receiptData?.days}
       />
+
+      {isDatabaseModalOpen && (
+        <ProgrammerDatabaseModal
+          isOpen={isDatabaseModalOpen}
+          onClose={() => setIsDatabaseModalOpen(false)}
+          books={books}
+          loans={loans}
+          onUpdateBooks={(restoredBooks) => {
+            setBooks(restoredBooks);
+            if (isPostgresConnected) {
+              apiClient
+                .restoreSnapshot(restoredBooks)
+                .then((res) => {
+                  setBooks(res.books);
+                  setLoans(res.loans);
+                })
+                .catch((err) => showToast(`Database restore sync warning: ${err.message}`, 'warn'));
+            }
+          }}
+          onShowToast={showToast}
+        />
+      )}
     </div>
   );
 }

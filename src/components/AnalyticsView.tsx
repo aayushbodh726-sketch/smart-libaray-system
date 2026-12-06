@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Book } from '../types';
 import { GENRE_COLORS } from '../data/initialBooks';
 import { isOverdue } from '../utils/libraryUtils';
+import { apiClient } from '../services/apiClient';
 import { BarChart3, TrendingUp, BookCheck, Bookmark, Target, Award, Sparkles, Plus, Minus, CheckCircle } from 'lucide-react';
 
 interface AnalyticsViewProps {
@@ -31,6 +32,25 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ books }) => {
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [tempTarget, setTempTarget] = useState<number>(monthlyTarget);
 
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .getGoal(currentMonthPrefix)
+      .then((res) => {
+        if (active && res.goal) {
+          setMonthlyTarget(res.goal.targetCount);
+          setTempTarget(res.goal.targetCount);
+          localStorage.setItem(STORAGE_KEY_GOAL, String(res.goal.targetCount));
+        }
+      })
+      .catch(() => {
+        // Offline / localStorage fallback mode
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentMonthPrefix]);
+
   // Count books read/borrowed this month
   const currentMonthBorrowCount = books.filter(b => {
     // If book was borrowed this month or has active loans in month
@@ -46,6 +66,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ books }) => {
     const valid = Math.max(1, Math.min(100, tempTarget));
     setMonthlyTarget(valid);
     localStorage.setItem(STORAGE_KEY_GOAL, valid.toString());
+    apiClient.saveGoal(currentMonthPrefix, currentMonthName, valid).catch(() => {});
     setIsEditingGoal(false);
   };
 

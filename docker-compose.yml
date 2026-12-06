@@ -1,6 +1,59 @@
 name: stackline
 
 services:
+  stackline-db:
+    image: postgres:16-alpine
+    container_name: stackline-library-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stackline}
+      POSTGRES_USER: ${POSTGRES_USER:-stackline_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Please copy .env.example to .env and set POSTGRES_PASSWORD}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - stackline_pgdata:/var/lib/postgresql/data
+    networks:
+      - stackline-net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stackline_user} -d ${POSTGRES_DB:-stackline}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  stackline-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: stackline-library-api:latest
+    container_name: stackline-library-api
+    environment:
+      NODE_ENV: production
+      SERVE_STATIC: "false"
+      PORT: "4000"
+      PGHOST: stackline-db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-stackline_user}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Please copy .env.example to .env and set POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-stackline}
+      TZ: ${TZ:-UTC}
+    depends_on:
+      stackline-db:
+        condition: service_healthy
+    networks:
+      - stackline-net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4000/api/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
   stackline-web:
     build:
       context: .
@@ -10,7 +63,10 @@ services:
     ports:
       - "${STACKLINE_PORT:-3000}:3000"
     environment:
-      - TZ=${TZ:-UTC}
+      TZ: ${TZ:-UTC}
+    depends_on:
+      stackline-api:
+        condition: service_healthy
     volumes:
       - stackline_logs:/var/log/nginx
       - stackline_backups:/backups
@@ -32,6 +88,8 @@ networks:
     name: stackline-net
 
 volumes:
+  stackline_pgdata:
+    name: stackline_pgdata
   stackline_logs:
     name: stackline_logs
   stackline_backups:
