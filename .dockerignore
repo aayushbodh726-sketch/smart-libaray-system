@@ -1,0 +1,29 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+docs/
+
+# Version Control & CI
+.git/
+.gitignore
+.github/
+
+# Local Environment Files
+.env
+.env.*
+!.env.example
+
+# OS & Editor Metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.local
+*.log
+npm-debug.log*
+
+# Standalone / Auxiliary Docs Not Needed in SPA Build
+stackline-library.html
+standalone.html
+404.html
+README.md

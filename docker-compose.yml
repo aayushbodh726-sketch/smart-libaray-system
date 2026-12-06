@@ -1,0 +1,38 @@
+name: stackline
+
+services:
+  stackline-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: stackline-smart-library:latest
+    container_name: stackline-library-web
+    ports:
+      - "${STACKLINE_PORT:-3000}:3000"
+    environment:
+      - TZ=${TZ:-UTC}
+    volumes:
+      - stackline_logs:/var/log/nginx
+      - stackline_backups:/backups
+    networks:
+      - stackline-net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  stackline-net:
+    driver: bridge
+    name: stackline-net
+
+volumes:
+  stackline_logs:
+    name: stackline_logs
+  stackline_backups:
+    name: stackline_backups
