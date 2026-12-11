@@ -54,12 +54,6 @@ export const apiClient = {
     });
   },
 
-  async resetCatalog(): Promise<{ books: Book[]; loans: LoanRecord[] }> {
-    return requestJson<{ books: Book[]; loans: LoanRecord[] }>('/api/books/reset', {
-      method: 'POST',
-    });
-  },
-
   async borrowBook(
     bookId: number,
     patronName: string,
