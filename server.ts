@@ -1,4 +1,5 @@
 import express from 'express';
+import { timingSafeEqual } from 'node:crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { INITIAL_BOOKS } from './src/data/initialBooks';
@@ -50,6 +51,22 @@ function requireDb(_req: express.Request, res: express.Response, next: express.N
       error: 'PostgreSQL database is unavailable; using browser localStorage mode.',
       fallback: true,
     });
+  }
+  next();
+}
+
+// Destructive catalogue replacement is deliberately unavailable to ordinary browser sessions.
+// Configure CATALOG_RESET_TOKEN on the server and send it only from a trusted admin environment.
+function requireCatalogResetToken(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const expected = process.env.CATALOG_RESET_TOKEN;
+  if (!expected) {
+    return res.status(503).json({ error: 'Catalogue reset is disabled: server CATALOG_RESET_TOKEN is not configured.' });
+  }
+  const supplied = req.get('x-catalog-reset-token') || '';
+  const expectedBuffer = Buffer.from(expected, 'utf8');
+  const suppliedBuffer = Buffer.from(supplied, 'utf8');
+  if (expectedBuffer.length !== suppliedBuffer.length || !timingSafeEqual(expectedBuffer, suppliedBuffer)) {
+    return res.status(401).json({ error: 'Invalid catalogue reset authorization.' });
   }
   next();
 }
@@ -240,7 +257,7 @@ app.delete('/api/books/:id', requireDb, async (req, res) => {
   }
 });
 
-app.post('/api/books/reset', requireDb, async (_req, res) => {
+app.post('/api/books/reset', requireDb, requireCatalogResetToken, async (_req, res) => {
   const db = getPool();
   const client = await db.connect();
   try {
