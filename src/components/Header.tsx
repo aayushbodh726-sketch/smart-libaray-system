@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Plus, Download, RotateCcw, Library, LayoutGrid, BookOpen, BarChart3, X, Barcode, Camera, Compass, Database, Clock, BookPlus, Sparkles } from 'lucide-react';
+import { Search, Plus, Download, Library, LayoutGrid, BookOpen, BarChart3, X, Barcode, Camera, Compass, Database, Clock, BookPlus, Sparkles } from 'lucide-react';
 import { ViewMode, AvailabilityFilter, SortOption } from '../types';
 
 interface HeaderProps {
@@ -17,7 +17,6 @@ interface HeaderProps {
   onOpenAddModal: () => void;
   onOpenScanner: () => void;
   onExportCsv: () => void;
-  onResetCatalog: () => void;
   onOpenDatabaseModal: () => void;
   overdueCount: number;
   dueSoonCount?: number;
@@ -39,7 +38,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAddModal,
   onOpenScanner,
   onExportCsv,
-  onResetCatalog,
   onOpenDatabaseModal,
   overdueCount,
   dueSoonCount = 0,
@@ -103,13 +101,6 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="hidden sm:inline">Export CSV</span>
             </button>
 
-            <button
-              onClick={onResetCatalog}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#152922]/70 hover:bg-[#152922] text-[#EFE7D3]/70 hover:text-[#EFE7D3] border border-[#EFE7D3]/10 text-xs font-mono-code rounded transition-colors"
-              title="Reset catalog back to original library defaults"
-            >
-              <RotateCcw className="w-3 h-3" />
-            </button>
           </div>
         </div>
 
