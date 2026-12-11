@@ -79,7 +79,7 @@ export default function App() {
       setIsPostgresConnected(true);
       try {
         const catalogVersion = localStorage.getItem('stackline_catalog_version');
-        if (catalogVersion !== 'published-books-130-v1') {
+        if (catalogVersion !== 'published-books-124-v1') {
           const reset = await apiClient.resetCatalog();
           if (!active) return;
           setBooks(reset.books);
@@ -87,7 +87,7 @@ export default function App() {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(reset.books));
           localStorage.setItem(STORAGE_KEY_LOANS, JSON.stringify(reset.loans));
           localStorage.setItem(STORAGE_KEY_PG_SYNC, 'true');
-          localStorage.setItem('stackline_catalog_version', 'published-books-130-v1');
+          localStorage.setItem('stackline_catalog_version', 'published-books-124-v1');
           return;
         }
         const remote = await apiClient.getBooks();
