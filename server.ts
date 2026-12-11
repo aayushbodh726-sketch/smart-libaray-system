@@ -245,28 +245,21 @@ app.post('/api/books/reset', requireDb, async (_req, res) => {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    // Archive active loans instead of deleting historical loan rows
     await client.query(
       `UPDATE loans SET status = 'returned', returned_date = COALESCE(returned_date, CURRENT_DATE)
        WHERE status IN ('active', 'overdue')`
     );
-
+    await client.query('DELETE FROM waitlist_entries');
+    await client.query('DELETE FROM books');
     for (const b of INITIAL_BOOKS) {
       await upsertBookRow(client, b);
-      await client.query('DELETE FROM waitlist_entries WHERE book_id = $1', [b.id]);
-      if (b.waitlist) {
-        for (const w of b.waitlist) {
-          await upsertWaitlistRow(client, b.id, b.title, w);
-        }
-      }
+      if (b.waitlist) for (const w of b.waitlist) await upsertWaitlistRow(client, b.id, b.title, w);
     }
-
     await client.query(`
       SELECT setval(pg_get_serial_sequence('books', 'id'), COALESCE((SELECT MAX(id) FROM books), 1), true);
     `);
-    await insertAuditLog(client, 'DB_RESTORED', 'Catalog restored to initial campus seed records (loan history preserved).');
+    await insertAuditLog(client, 'DB_RESTORED', `Replaced catalogue with ${INITIAL_BOOKS.length} published book records; previous loan history retained.`);
     await client.query('COMMIT');
-
     const [books, loans] = await Promise.all([fetchAllBooks(db), fetchAllLoans(db)]);
     return res.json({ books, loans });
   } catch (err) {
