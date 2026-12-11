@@ -629,25 +629,6 @@ export default function App() {
     }
   };
 
-  // Reset to default dataset (preserves historical loan ledger)
-  const handleResetCatalog = () => {
-    if (window.confirm('Reset catalog back to initial campus books and circulation state? Historical loan records will be preserved.')) {
-      setBooks(INITIAL_BOOKS);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_BOOKS));
-      showToast('Catalog restored to default campus records.', 'info');
-
-      if (isPostgresConnected) {
-        apiClient
-          .resetCatalog()
-          .then((res) => {
-            setBooks(res.books);
-            setLoans(res.loans);
-          })
-          .catch((err) => showToast(`Database sync warning: ${err.message}`, 'warn'));
-      }
-    }
-  };
-
   return (
     <div className="min-h-screen bg-[#EFE7D3] text-[#23281F] flex flex-col font-sans">
       {/* Toast Notification */}
@@ -697,7 +678,6 @@ export default function App() {
           exportCatalogToCsv(books);
           showToast('Catalog exported to CSV file.', 'info');
         }}
-        onResetCatalog={handleResetCatalog}
         onOpenDatabaseModal={() => setIsDatabaseModalOpen(true)}
         overdueCount={overdueCount}
         dueSoonCount={dueSoonCount}
