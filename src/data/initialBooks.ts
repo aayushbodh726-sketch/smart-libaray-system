@@ -10,27 +10,27 @@ export const GENRE_COLORS: Record<string, string> = {
   "Biography": "#67554A", "Mystery": "#39485D", "Horror": "#663333", "Young Adult": "#765A80", "Writing": "#52635A"
 };
 
-type Seed = [string, string, string, string, string];
+type Seed = [string, string, string, string, string, string?];
 const SEED: Seed[] = [
-  ["Introduction to Algorithms","Thomas H. Cormen et al.","Computer Science","2022","Algorithm design and analysis."],
-  ["The Algorithm Design Manual","Steven S. Skiena","Computer Science","2020","Practical algorithms and problem-solving."],
-  ["Clean Code","Robert C. Martin","Computer Science","2008","Writing readable and maintainable software."],
-  ["The Pragmatic Programmer","David Thomas and Andrew Hunt","Computer Science","2019","Practical habits for effective software engineering."],
+  ["Introduction to Algorithms","Thomas H. Cormen et al.","Computer Science","2022","Algorithm design and analysis.","9780262046305"],
+  ["The Algorithm Design Manual","Steven S. Skiena","Computer Science","2020","Practical algorithms and problem-solving.","9783030542559"],
+  ["Clean Code","Robert C. Martin","Computer Science","2008","Writing readable and maintainable software.","9780132350884"],
+  ["The Pragmatic Programmer","David Thomas and Andrew Hunt","Computer Science","2019","Practical habits for effective software engineering.","9780135957059"],
   ["Design Patterns","Erich Gamma et al.","Computer Science","1994","Reusable object-oriented software design patterns."],
-  ["Computer Networking: A Top-Down Approach","James Kurose and Keith Ross","Computer Science","2021","Internet protocols and network architecture."],
-  ["Operating System Concepts","Abraham Silberschatz et al.","Computer Science","2021","Processes, memory, storage, and operating systems."],
-  ["Database System Concepts","Abraham Silberschatz et al.","Computer Science","2019","Relational databases, SQL, and transactions."],
+  ["Computer Networking: A Top-Down Approach","James Kurose and Keith Ross","Computer Science","2021","Internet protocols and network architecture.","9780136681557"],
+  ["Operating System Concepts","Abraham Silberschatz et al.","Computer Science","2018","Processes, memory, storage, and operating systems.","9781119320913"],
+  ["Database System Concepts","Abraham Silberschatz et al.","Computer Science","2019","Relational databases, SQL, and transactions.","9780078022159"],
   ["Structure and Interpretation of Computer Programs","Harold Abelson and Gerald Jay Sussman","Computer Science","1996","Abstraction and computational processes."],
   ["The Mythical Man-Month","Frederick P. Brooks Jr.","Computer Science","1995","Software project management and team productivity."],
   ["Computer Organization and Design","David A. Patterson and John L. Hennessy","Computer Science","2020","Computer architecture and processor design."],
-  ["Code: The Hidden Language of Computer Hardware and Software","Charles Petzold","Computer Science","2022","How computers work, from circuits to software."],
+  ["Code: The Hidden Language of Computer Hardware and Software","Charles Petzold","Computer Science","2022","How computers work, from circuits to software.","9780137909100"],
   ["The Web Application Hacker's Handbook","Dafydd Stuttard and Marcus Pinto","Cybersecurity","2011","Web application security testing."],
   ["Security Engineering","Ross Anderson","Cybersecurity","2020","Building dependable and secure systems."],
-  ["Practical Malware Analysis","Michael Sikorski and Andrew Honig","Cybersecurity","2012","Methods for analyzing malicious software safely."],
+  ["Practical Malware Analysis","Michael Sikorski and Andrew Honig","Cybersecurity","2012","Methods for analyzing malicious software safely.","9781593272906"],
   ["Threat Modeling","Adam Shostack","Cybersecurity","2014","Identifying and managing security threats."],
   ["Hacking: The Art of Exploitation","Jon Erickson","Cybersecurity","2008","Low-level systems and security concepts."],
   ["The Art of Deception","Kevin D. Mitnick and William L. Simon","Cybersecurity","2002","Social engineering and human factors in security."],
-  ["Artificial Intelligence: A Modern Approach","Stuart Russell and Peter Norvig","Artificial Intelligence","2021","Comprehensive introduction to artificial intelligence."],
+  ["Artificial Intelligence: A Modern Approach","Stuart Russell and Peter Norvig","Artificial Intelligence","2021","Comprehensive introduction to artificial intelligence.","9780137505135"],
   ["Deep Learning","Ian Goodfellow, Yoshua Bengio and Aaron Courville","Artificial Intelligence","2016","Mathematical and practical foundations of deep learning."],
   ["Hands-On Machine Learning","Aurélien Géron","Artificial Intelligence","2022","Machine learning with Python and popular frameworks."],
   ["Pattern Recognition and Machine Learning","Christopher M. Bishop","Artificial Intelligence","2006","Statistical methods for pattern recognition."],
@@ -140,11 +140,12 @@ const SEED: Seed[] = [
 
 const SHELVES = ["Stack 1A · Shelf 1", "Stack 1B · Shelf 2", "Stack 2A · Shelf 1", "Stack 2B · Shelf 3", "Stack 3A · Shelf 2", "Stack 3B · Shelf 4", "Stack 4A · Shelf 1", "Stack 4B · Shelf 3", "Stack 5A · Shelf 2"];
 
-export const INITIAL_BOOKS: Book[] = SEED.map(([title, author, genre, year, description], index) => ({
+export const INITIAL_BOOKS: Book[] = SEED.map(([title, author, genre, year, description, isbn], index) => ({
   id: index + 1,
   title, author, genre,
   call: `${genre.slice(0, 2).toUpperCase()}${70 + index}.B${index + 1}`,
   year: Number(year),
+  isbn,
   description,
   shelfLocation: SHELVES[index % SHELVES.length],
   out: false,
