@@ -22,7 +22,6 @@ import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 
 const STORAGE_KEY = 'stackline_library_books_v2';
 const STORAGE_KEY_LOANS = 'stackline_library_loans_v2';
-const STORAGE_KEY_PG_SYNC = 'stackline_pg_synced_v1';
 
 export default function App() {
   // Books State with LocalStorage Persistence (never cleared on mount)
@@ -70,7 +69,8 @@ export default function App() {
     }
   }, [loans]);
 
-  // Refresh the published seed catalogue once per version, including existing browser caches.
+  // Connect to PostgreSQL without performing destructive catalogue resets from a public browser.
+  // Catalogue replacement is an explicit, server-token-protected maintenance operation.
   useEffect(() => {
     let active = true;
     async function connectBackend() {
@@ -78,18 +78,6 @@ export default function App() {
       if (!active || !health || health.mode !== 'postgres' || health.database !== 'connected') return;
       setIsPostgresConnected(true);
       try {
-        const catalogVersion = localStorage.getItem('stackline_catalog_version');
-        if (catalogVersion !== 'published-books-124-v1') {
-          const reset = await apiClient.resetCatalog();
-          if (!active) return;
-          setBooks(reset.books);
-          setLoans(reset.loans);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(reset.books));
-          localStorage.setItem(STORAGE_KEY_LOANS, JSON.stringify(reset.loans));
-          localStorage.setItem(STORAGE_KEY_PG_SYNC, 'true');
-          localStorage.setItem('stackline_catalog_version', 'published-books-124-v1');
-          return;
-        }
         const remote = await apiClient.getBooks();
         if (active) { setBooks(remote.books); setLoans(remote.loans); }
       } catch (err) {
