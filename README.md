@@ -166,6 +166,26 @@ npm run preview
 
 ---
 
+## PostgreSQL catalogue maintenance
+
+The normal application never resets the shared catalogue automatically. Existing PostgreSQL books and circulation records are loaded as-is. The destructive seed-catalogue replacement endpoint is disabled unless the server has a private `CATALOG_RESET_TOKEN` configured.
+
+Generate a strong random token on a trusted administrator machine (do not put it in frontend/Vite variables or commit it):
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Set that value as `CATALOG_RESET_TOKEN` in the backend hosting environment and restart the backend. Only from a trusted terminal, call the endpoint with the same token:
+
+```bash
+curl -X POST "https://YOUR-BACKEND-HOST/api/books/reset" \\
+  -H "x-catalog-reset-token: YOUR_PRIVATE_TOKEN"
+```
+
+The reset replaces all current book rows with the seed catalogue and clears waitlist entries. It marks active/overdue loans returned while retaining their loan-history rows. Back up PostgreSQL first and confirm this is intended before running it. Remove `CATALOG_RESET_TOKEN` from the hosting environment after the maintenance operation. Never expose the token in a browser, public repository, or frontend environment variable.
+
+
 ## License
 
 This project is licensed under the MIT License.
