@@ -10,7 +10,7 @@ export const GENRE_COLORS: Record<string, string> = {
   "Biography": "#67554A", "Mystery": "#39485D", "Horror": "#663333", "Young Adult": "#765A80", "Writing": "#52635A"
 };
 
-type Seed = [string, string, string, string, string, string];
+type Seed = [string, string, string, string, string];
 const SEED: Seed[] = [
   ["Introduction to Algorithms","Thomas H. Cormen et al.","Computer Science","2022","Algorithm design and analysis."],
   ["The Algorithm Design Manual","Steven S. Skiena","Computer Science","2020","Practical algorithms and problem-solving."],
@@ -140,7 +140,7 @@ const SEED: Seed[] = [
 
 const SHELVES = ["Stack 1A · Shelf 1", "Stack 1B · Shelf 2", "Stack 2A · Shelf 1", "Stack 2B · Shelf 3", "Stack 3A · Shelf 2", "Stack 3B · Shelf 4", "Stack 4A · Shelf 1", "Stack 4B · Shelf 3", "Stack 5A · Shelf 2"];
 
-export const INITIAL_BOOKS: Book[] = SEED.map(([title, author, genre, year, _unused, description], index) => ({
+export const INITIAL_BOOKS: Book[] = SEED.map(([title, author, genre, year, description], index) => ({
   id: index + 1,
   title, author, genre,
   call: `${genre.slice(0, 2).toUpperCase()}${70 + index}.B${index + 1}`,
