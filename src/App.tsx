@@ -70,56 +70,34 @@ export default function App() {
     }
   }, [loans]);
 
-  // Connect to PostgreSQL backend if running & preserve/merge existing localStorage records once
+  // Refresh the published seed catalogue once per version, including existing browser caches.
   useEffect(() => {
     let active = true;
     async function connectBackend() {
       const health = await apiClient.checkHealth();
-      if (!active || !health || health.mode !== 'postgres' || health.database !== 'connected') {
-        return;
-      }
-
+      if (!active || !health || health.mode !== 'postgres' || health.database !== 'connected') return;
       setIsPostgresConnected(true);
       try {
-        const alreadySynced = localStorage.getItem(STORAGE_KEY_PG_SYNC) === 'true';
-        const rawBooks = localStorage.getItem(STORAGE_KEY);
-        const rawLoans = localStorage.getItem(STORAGE_KEY_LOANS);
-        const rawAudit = localStorage.getItem('stackline_library_audit_v2');
-        const rawGoal = localStorage.getItem('stackline_reading_goal_monthly');
-
-        if (!alreadySynced && (rawBooks || rawLoans || rawAudit || rawGoal)) {
-          const currentMonthKey = new Date().toISOString().slice(0, 7);
-          const currentMonthName = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-          const synced = await apiClient.syncLocal({
-            books: rawBooks ? (JSON.parse(rawBooks) as Book[]) : undefined,
-            loans: rawLoans ? (JSON.parse(rawLoans) as LoanRecord[]) : undefined,
-            auditLogs: rawAudit ? JSON.parse(rawAudit) : undefined,
-            monthlyGoal: rawGoal
-              ? { monthKey: currentMonthKey, monthName: currentMonthName, targetCount: parseInt(rawGoal, 10) || 10 }
-              : undefined,
-          });
+        const catalogVersion = localStorage.getItem('stackline_catalog_version');
+        if (catalogVersion !== 'published-books-130-v1') {
+          const reset = await apiClient.resetCatalog();
+          if (!active) return;
+          setBooks(reset.books);
+          setLoans(reset.loans);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(reset.books));
+          localStorage.setItem(STORAGE_KEY_LOANS, JSON.stringify(reset.loans));
           localStorage.setItem(STORAGE_KEY_PG_SYNC, 'true');
-          if (active) {
-            setBooks(synced.books);
-            setLoans(synced.loans);
-          }
+          localStorage.setItem('stackline_catalog_version', 'published-books-130-v1');
           return;
         }
-
         const remote = await apiClient.getBooks();
-        if (active) {
-          setBooks(remote.books);
-          setLoans(remote.loans);
-        }
+        if (active) { setBooks(remote.books); setLoans(remote.loans); }
       } catch (err) {
         console.warn('PostgreSQL sync fell back to localStorage:', err);
       }
     }
-
     connectBackend();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   // UI Navigation & Filters
